@@ -1,0 +1,8 @@
+SITE ONLINE - variaveis de ambiente para configurar na hospedagem:
+OWNER_EMAIL  = seu gmail
+OWNER_CODE   = seu codigo secreto (NAO use admin123)
+BASE_URL     = https://endereco-do-seu-site (sem barra no final)
+MP_TOKEN     = Access Token do Mercado Pago (pagamento real)
+DATA_DIR     = /data   (pasta do disco persistente)
+Comando de inicio: node server.js
+Painel: https://seu-site/admin.html

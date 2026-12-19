@@ -1,0 +1,47 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Nexus Admin</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#eef0f4;color:#1c1f26}
+#ap{display:flex;min-height:100vh}
+nav{background:#111827;width:230px;padding:18px 12px;display:flex;flex-direction:column;gap:6px;flex-shrink:0}
+nav::before{content:'Nexus Admin';color:#fff;font-size:20px;font-weight:800;padding:6px 10px 18px}
+button{background:#2563eb;color:#fff;border:0;padding:9px 14px;border-radius:9px;cursor:pointer;font-weight:600;font-family:inherit}
+nav button{background:transparent;color:#cbd5e1;text-align:left;padding:11px 14px;font-weight:500}nav button:hover{background:#1f2937}nav button.on{background:#2563eb;color:#fff}
+main{flex:1;padding:28px;min-width:0}.box{background:#fff;border-radius:14px;padding:18px;margin:12px 0;box-shadow:0 1px 4px #0001}
+input,select{padding:9px;border:1px solid #d1d5db;border-radius:9px;margin:3px 0;font-family:inherit}
+.k{display:flex;gap:16px;flex-wrap:wrap}.k div{flex:1;min-width:220px;background:#fff;border-radius:14px;padding:20px;border-left:5px solid #2563eb;box-shadow:0 1px 4px #0001;color:#6b7280}.k b{font-size:30px;display:block;color:#111827;margin:4px 0}
+.chat{max-height:240px;overflow:auto;background:#f4f5f7;padding:10px;border-radius:10px;margin:10px 0}.m{margin:5px 0}.m small{color:#6b7280;font-weight:700}
+td,th{padding:9px;text-align:left;border-bottom:1px solid #eef0f4;font-size:14px}table{width:100%;border-collapse:collapse}
+@media(max-width:700px){#ap{flex-direction:column}nav{width:auto;flex-direction:row;flex-wrap:wrap}nav::before{display:none}}
+</style></head><body>
+<div id="lg" class="box" style="max-width:380px;margin:60px auto"><h3>Nexus Admin</h3>
+<input id="e" placeholder="Seu Gmail" style="width:100%"><input id="c" type="password" placeholder="Código de acesso" style="width:100%"><br><br><button onclick="login()">Entrar</button></div>
+<div id="ap" hidden><nav id="nav"></nav><main id="v"></main></div>
+<script>
+const $=s=>document.querySelector(s);let A='',tab='resumo',me={},t;
+const brl=n=>'R$ '+n.toFixed(2).replace('.',',');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const api=async(u,m,b)=>{const r=await fetch('/api/admin/'+u,{method:m||'GET',headers:{'Content-Type':'application/json','x-auth':A},body:b&&JSON.stringify(b)});return r.json()};
+async function login(){A=$('#e').value+':'+$('#c').value;me=await api('me');if(me.error)return alert('Acesso negado');
+ localStorage.a=A;$('#lg').hidden=true;$('#ap').hidden=false;
+ $('#nav').innerHTML=['resumo','atendimento','log','produtos','opcoes',...(me.owner?['acessos']:[])].map(x=>`<button id="t-${x}" onclick="go('${x}')">${({resumo:'📊 Resumo',atendimento:'💬 Atendimento',log:'📜 Log',produtos:'📦 Produtos',opcoes:'🎨 Opções',acessos:'🔑 Acessos'})[x]}</button>`).join('');$('#nav').innerHTML+=`<div style="color:#64748b;font-size:12px;padding:14px 10px;margin-top:auto;word-break:break-all">🌐 Conectado a:<br>${location.origin}</div>`;go('resumo')}
+function go(x){tab=x;clearInterval(t);document.querySelectorAll('nav button').forEach(b=>b.className=b.id==='t-'+x?'on':'');
+ if(x==='atendimento'&&document.activeElement.tagName==='INPUT')return;render();t=setInterval(()=>{if(document.activeElement.tagName!=='INPUT')render()},4000)}
+async function render(){const v=$('#v');
+ if(tab==='resumo'){const s=await api('stats');v.innerHTML=`<div class="k"><div>Vendas da semana<b>${brl(s.semana.total)}</b>${s.semana.qtd} pedidos pagos</div><div>Vendas do mês<b>${brl(s.mes.total)}</b>${s.mes.qtd} pedidos pagos</div></div>`}
+ if(tab==='log'){const l=await api('logs');v.innerHTML='<div class="box"><table>'+l.map(x=>`<tr><td>${new Date(x.at).toLocaleString('pt-BR')}</td><td><b>${esc(x.t)}</b></td><td>${esc(x.d)}</td></tr>`).join('')+'</table></div>'}
+ if(tab==='atendimento'){const o=(await api('orders')).filter(x=>x.status==='pago');v.innerHTML=o.map(x=>`<div class="box"><b>${esc(x.name)}</b> (${esc(x.email)}) — ${brl(x.total)} — #${x.id.slice(0,6)}<br><small>${x.items.map(i=>esc(i.name)+' ×'+i.qty).join(', ')}</small><div class="chat">${x.msgs.map(m=>`<div class="m"><small>${m.from}</small> ${esc(m.text)}</div>`).join('')}</div><input id="r-${x.id}" placeholder="Responder..." style="width:75%"> <button onclick="rep('${x.id}')">Enviar</button></div>`).join('')||'<div class="box">Nenhum atendimento ainda.</div>'}
+ if(tab==='produtos'){const p=await (await fetch('/api/products')).json();v.innerHTML=`<div class="box"><input id="pn" placeholder="Nome"> <input id="pp" placeholder="Preço" type="number"> <input id="pd" placeholder="Descrição"> <input id="pf" type="file" accept="image/*"> <button onclick="addP()">Adicionar</button></div><div class="box"><table>${p.map(x=>`<tr><td>${x.img?`<img src="${esc(x.img)}" width=44 height=44 style="object-fit:cover;border-radius:8px">`:''}</td><td>${esc(x.name)}</td><td>${brl(x.price)}</td><td><button onclick="delP(${x.id})">Remover</button></td></tr>`).join('')}</table></div>`}
+ if(tab==='opcoes'){const s=await (await fetch('/api/settings')).json(),L=localStorage;v.innerHTML=`<div class="box"><h3>Aparência do site</h3>Nome da loja<br><input id="o1" value="${esc(s.nome)}"><br>Cor principal<br><input id="o2" type="color" value="${s.cor}"><br>Cor de fundo<br><input id="o3" type="color" value="${s.fundo}"><br>Imagem de fundo (URL)<br><input id="o4" value="${esc(s.fundoImg)}" style="width:100%"><br>Texto do banner<br><input id="o5" value="${esc(s.banner)}" style="width:100%"><br>Imagem do banner (URL)<br><input id="o6" value="${esc(s.bannerImg)}" style="width:100%"><br>Fonte<br><select id="o7"><option>Inter, system-ui, sans-serif</option><option>Georgia, serif</option><option>'Trebuchet MS', sans-serif</option><option>'Courier New', monospace</option></select><br><br><button onclick="saveO()">Salvar no site</button></div><div class="box"><h3>Aparência deste aplicativo</h3>Cor da barra<br><input id="a1" type="color" value="${L.appBar||'#1c1f26'}"><br>Cor de fundo<br><input id="a2" type="color" value="${L.appBg||'#eef0f4'}"><br><br><button onclick="saveA()">Aplicar</button></div>`;$('#o7').value=s.fonte}
+ if(tab==='acessos'){const u=await api('users');v.innerHTML=`<div class="box"><input id="ue" placeholder="Gmail da pessoa"> <button onclick="addU()">Cadastrar</button><p id="ucode"></p></div><div class="box"><table>${u.map(x=>`<tr><td>${esc(x.email)}</td><td>${x.owner?'dono':`<button onclick="delU('${esc(x.email)}')">Remover</button>`}</td></tr>`).join('')}</table></div>`}}
+async function saveO(){await api('settings','POST',{nome:$('#o1').value,cor:$('#o2').value,fundo:$('#o3').value,fundoImg:$('#o4').value,banner:$('#o5').value,bannerImg:$('#o6').value,fonte:$('#o7').value});alert('Site atualizado!')}
+function applyA(){document.body.style.background=localStorage.appBg||'';$('nav').style.background=localStorage.appBar||''}
+function saveA(){localStorage.appBar=$('#a1').value;localStorage.appBg=$('#a2').value;applyA()}
+async function rep(id){const i=$('#r-'+id);if(!i.value)return;await api('reply/'+id,'POST',{text:i.value});render()}
+function img(f){return new Promise(ok=>{if(!f)return ok('');const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const k=Math.min(1,700/i.width),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.8))};i.src=r.result};r.readAsDataURL(f)})}
+async function addP(){if(!$('#pn').value||!$('#pp').value)return alert('Informe nome e preço');await api('product','POST',{name:$('#pn').value,price:$('#pp').value,desc:$('#pd').value,img:await img($('#pf').files[0])});alert('Produto publicado no site!');render()}
+async function delP(id){await api('product','DELETE',{id});render()}
+async function addU(){const r=await api('users','POST',{email:$('#ue').value});await render();$('#ucode').textContent=`Envie à pessoa — Gmail: ${r.email} | Código: ${r.code}`}
+async function delU(email){await api('users','DELETE',{email});render()}
+applyA();
+if(localStorage.a){A=localStorage.a;const [e,c]=A.split(':');$('#e').value=e;$('#c').value=c;login()}
+</script></body></html>

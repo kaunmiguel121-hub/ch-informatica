@@ -1,0 +1,54 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loja</title>
+<style>
+:root{--c:#2563eb;--bg:#f4f5f7;--f:Inter,system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;font-family:var(--f);background:var(--bg) center/cover fixed;color:#1c1f26}
+header{background:#fff;box-shadow:0 1px 8px #0001;padding:14px 5%;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+.logo{font-size:22px;font-weight:800;color:var(--c);letter-spacing:-.5px}
+.hero{padding:70px 5%;color:#fff;background:linear-gradient(135deg,var(--c),#0f172a) center/cover;text-align:center}
+.hero h1{margin:0;font-size:clamp(26px,5vw,44px)}.hero p{opacity:.85}
+.tr{display:flex;justify-content:center;gap:34px;flex-wrap:wrap;background:#fff;padding:14px 5%;font-size:14px;font-weight:600;color:#374151;border-bottom:1px solid #e5e7eb}
+main{max-width:1100px;margin:30px auto;padding:0 16px}h2{font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:20px}
+.card{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px #0001;transition:.2s;display:flex;flex-direction:column}
+.card:hover{transform:translateY(-4px);box-shadow:0 8px 24px #0002}
+.im{height:170px;background:#e5e7eb center/cover}.bd{padding:14px;display:flex;flex-direction:column;flex:1;gap:6px}
+.bd p{margin:0;font-size:13px;color:#6b7280;flex:1}.pr{font-size:20px;font-weight:800;color:var(--c)}
+button{background:var(--c);color:#fff;border:0;padding:10px 16px;border-radius:10px;cursor:pointer;font-weight:600;font-family:inherit}
+button:hover{filter:brightness(1.1)}input{padding:11px;border:1px solid #d1d5db;border-radius:10px;width:100%;margin:5px 0;font-family:inherit}
+.box{background:#fff;border-radius:14px;padding:22px;box-shadow:0 2px 10px #0001}
+.chat{height:320px;overflow:auto;background:#f4f5f7;border-radius:10px;padding:12px;margin-bottom:10px}
+.m{margin:8px 0;padding:9px 12px;border-radius:12px;max-width:80%;background:#fff;box-shadow:0 1px 2px #0001}.m.cliente{margin-left:auto;background:var(--c);color:#fff}.m.sistema{background:#dcfce7;max-width:100%}
+footer{text-align:center;color:#6b7280;padding:30px;font-size:13px}
+</style></head><body>
+<header><span class="logo" id="lg">Loja</span><button onclick="cartView()">🛒 Carrinho (<span id="n">0</span>)</button></header>
+<div class="hero" id="hero"><h1 id="bn"></h1><p>Compre online e retire na loja</p></div>
+<div class="tr" id="tr"><span>🔒 Compra segura</span><span>🏬 Retire na loja</span><span>💬 Atendimento direto</span></div>
+<main id="app"></main><footer id="ft"></footer>
+<script>
+const $=s=>document.querySelector(s),app=$('#app');let prods=[],cart=JSON.parse(sessionStorage.cart||'[]'),poll;
+const brl=n=>'R$ '+n.toFixed(2).replace('.',',');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sv=()=>{sessionStorage.cart=JSON.stringify(cart);$('#n').textContent=cart.reduce((a,i)=>a+i.qty,0)};
+async function api(u,m,b){const r=await fetch(u,{method:m||'GET',headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});return r.json()}
+async function theme(){const s=await api('/api/settings'),r=document.documentElement.style;
+ r.setProperty('--c',s.cor);r.setProperty('--bg',s.fundo);r.setProperty('--f',s.fonte);
+ if(s.fundoImg)document.body.style.backgroundImage=`url("${s.fundoImg.replace(/"/g,'')}")`;
+ if(s.bannerImg)$('#hero').style.backgroundImage=`linear-gradient(#0006,#0006),url("${s.bannerImg.replace(/"/g,'')}")`;
+ $('#lg').textContent=s.nome;$('#bn').textContent=s.banner;$('#ft').textContent='© '+new Date().getFullYear()+' '+s.nome;document.title=s.nome}
+async function home(){clearInterval(poll);$('#hero').hidden=false;$('#tr').hidden=false;prods=await api('/api/products');
+ app.innerHTML='<h2>Nossos produtos</h2><div class="grid">'+prods.map(p=>`<div class="card"><div class="im" style="background-image:url('${esc(p.img)}')"></div><div class="bd"><b>${esc(p.name)}</b><p>${esc(p.desc)}</p><span class="pr">${brl(p.price)}</span><button onclick="add(${p.id})">Adicionar ao carrinho</button></div></div>`).join('')+'</div>';sv()}
+function add(id){const i=cart.find(x=>x.id===id);i?i.qty++:cart.push({id,qty:1});sv()}
+function cartView(){clearInterval(poll);$('#hero').hidden=true;$('#tr').hidden=true;if(!cart.length){app.innerHTML='<div class="box">Carrinho vazio. <a href="#" onclick="home()">Voltar à loja</a></div>';return}
+ const tot=cart.reduce((a,i)=>a+i.qty*prods.find(p=>p.id===i.id).price,0);
+ app.innerHTML='<div class="box"><h2>Seu carrinho</h2>'+cart.map(i=>{const p=prods.find(x=>x.id===i.id);return `<p>${esc(p.name)} × ${i.qty} — <b>${brl(p.price*i.qty)}</b></p>`}).join('')+`<h3>Total: ${brl(tot)}</h3><input id="nm" placeholder="Seu nome"><input id="em" type="email" placeholder="Seu e-mail"><br><br><button onclick="checkout()">Finalizar pagamento</button> <button style="background:#6b7280" onclick="cart=[];sv();home()">Limpar</button></div>`}
+async function checkout(){const o=await api('/api/checkout','POST',{name:$('#nm').value,email:$('#em').value,items:cart});if(o.error)return alert('Preencha nome e e-mail');cart=[];sv();location.hash='pedido='+o.id;if(o.url){location.href=o.url;return}order(o.id)}
+async function order(id){clearInterval(poll);$('#hero').hidden=true;const draw=async()=>{const o=await api('/api/order/'+id);if(o.error){app.innerHTML='<div class="box">Pedido não encontrado.</div>';return}
+ if(o.status!=='pago'){app.innerHTML=`<div class="box"><h2>Pagamento</h2><p>Pedido #${id.slice(0,6)} — Total <b>${brl(o.total)}</b></p><p>Aguardando pagamento...</p>${o.url?`<a href="${esc(o.url)}"><button>Pagar agora</button></a>`:`<button onclick="pay('${id}')">Pagar (simulação)</button>`}</div>`;return}
+ if(!$('#chat'))app.innerHTML=`<div class="box"><h2>🟢 Atendimento — Pedido #${id.slice(0,6)}</h2><div class="chat" id="chat"></div><input id="tx" placeholder="Digite sua mensagem" onkeydown="if(event.key==='Enter')snd('${id}')"><button onclick="snd('${id}')">Enviar</button></div>`;
+ $('#chat').innerHTML=o.msgs.map(m=>`<div class="m ${m.from}"><small>${m.from}</small><br>${esc(m.text)}</div>`).join('');$('#chat').scrollTop=1e9};
+ await draw();poll=setInterval(draw,3000)}
+async function pay(id){await api('/api/pay/'+id,'POST');order(id)}
+async function snd(id){const t=$('#tx').value.trim();if(!t)return;$('#tx').value='';await api('/api/chat/'+id,'POST',{text:t});order(id)}
+setInterval(async()=>{if(!$('.grid'))return;const p=await api('/api/products');if(JSON.stringify(p)!==JSON.stringify(prods))home()},15000);
+const h=location.hash.match(/pedido=(\w+)/);theme();api('/api/products').then(p=>{prods=p;h?order(h[1]):home()});
+</script></body></html>
